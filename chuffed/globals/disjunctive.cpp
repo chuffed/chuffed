@@ -324,6 +324,15 @@ public:
 		//		fprintf(stderr, "Forming schedule\n");
 
 		while (true) {
+			// Tasks without residual work (finished in the pre-emptive schedule, or of zero
+			// duration) cannot be late; drop them before the overload check.
+			while ((lets_comp != 0) && residual[lets[lets_comp - 1]] == 0) {
+				lets_comp--;
+			}
+			if (lets_comp == 0) {
+				break;
+			}
+
 			ps_times[ps_i] = cur_time;
 
 			if (let(lets[lets_comp - 1]) <= cur_time) {
@@ -398,13 +407,6 @@ public:
 					cur_time += res;
 					res = 0;
 					pqueue.removeMin();
-					while ((lets_comp != 0) && residual[lets[lets_comp - 1]] == 0) {
-						lets_comp--;
-					}
-					//					fprintf(stderr, "lets_comp = %d\n", lets_comp);
-					if (lets_comp == 0) {
-						break;
-					}
 				} else {
 					// do some of highest priority task
 					//					fprintf("f%d, ", next_lb - cur_time);
