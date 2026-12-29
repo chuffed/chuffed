@@ -661,30 +661,31 @@ public:
 	}
 };
 
-// z = floor(x / y)
+// z = trunc(x / y)
 
 void int_div(IntVar* x, IntVar* y, IntVar* z) {
-	if ((get_sign(x) == 0) || (get_sign(y) == 0) || (get_sign(z) == 0)) {
+	const int x_sign = get_sign(x);
+	const int y_sign = get_sign(y);
+	if (x_sign == 0 || y_sign == 0) {
 		CHUFFED_ERROR("Cannot handle non-sign-fixed vars\n");
 	}
-	const bool x_flip = (get_sign(x) == -1);
-	const bool y_flip = (get_sign(y) == -1);
-	const bool z_flip = (get_sign(z) == -1);
 
-	if (!x_flip && !y_flip && !z_flip) {
-		// ceil(x+1 / y) = z+1
-		new Divide<4, 0, 4>(IntView<>(x, 1, 1), IntView<>(y), IntView<>(z, 1, 1));
-	} else if (!x_flip && y_flip && z_flip) {
-		// ceil(x / -y) = -z
-		new Divide<0, 1, 1>(IntView<>(x), IntView<>(y), IntView<>(z));
-	} else if (x_flip && !y_flip && z_flip) {
-		// ceil(-x / y) = -z
-		new Divide<1, 0, 1>(IntView<>(x), IntView<>(y), IntView<>(z));
-	} else if (x_flip && y_flip && !z_flip) {
-		// ceil(-x+1 / -y) = z+1
-		new Divide<5, 1, 4>(IntView<>(x, 1, 1), IntView<>(y), IntView<>(z, 1, 1));
+	// The quotient can be zero even when the operands have opposite signs.
+	int_rel(y, y_sign < 0 ? IRT_LT : IRT_GT, 0);
+	int_rel(z, x_sign == y_sign ? IRT_GE : IRT_LE, 0);
+
+	// Truncate the magnitude in every case: ceil((|x| + 1) / |y|) = |z| + 1.
+	const IntView<> dividend(x, 1, 1);
+	const IntView<> divisor(y);
+	const IntView<> quotient(z, 1, 1);
+	if (x_sign > 0 && y_sign > 0) {
+		new Divide<4, 0, 4>(dividend, divisor, quotient);
+	} else if (x_sign > 0) {
+		new Divide<4, 1, 5>(dividend, divisor, quotient);
+	} else if (y_sign > 0) {
+		new Divide<5, 0, 5>(dividend, divisor, quotient);
 	} else {
-		CHUFFED_ERROR("Cannot handle this case\n");
+		new Divide<5, 1, 4>(dividend, divisor, quotient);
 	}
 }
 
